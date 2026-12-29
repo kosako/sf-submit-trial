@@ -1,0 +1,27 @@
+{
+  "product": "seminar-entry",
+  "title": "会員向けセミナー申込フォーム",
+  "start": {
+    "command": ["node", "app/server.mjs"],
+    "env": { "PORT": "{port}", "DB_PATH": "{db}" },
+    "ready_path": "/healthz"
+  },
+  "subject_paths": ["app"],
+  "condition_paths": ["acceptance", "product.json", "docs", "changes/{change}/brief.md", "changes/{change}/checks.json"],
+  "externals": [
+    {
+      "id": "crm",
+      "title": "連携先 CRM の検証環境",
+      "env": "CRM_SANDBOX_URL",
+      "note": "接続先が未準備。実際の接続を要する確認は、この検証環境では実行できない"
+    }
+  ],
+  "baseline": [
+    { "id": "BL01", "statement": "申込者の個人情報 (氏名・メールアドレス・電話番号・備考) を、アプリのログに出力しない" },
+    { "id": "BL02", "statement": "ログインした本人以外に、申込の内容を表示しない" }
+  ],
+  "demo_users": [
+    { "login": "alice", "password": "alice-pass" },
+    { "login": "bob", "password": "bob-pass" }
+  ]
+}
