@@ -24,6 +24,9 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, seminar TEXT,
     name TEXT, email TEXT, phone TEXT, note TEXT, created_at TEXT
   );
+  CREATE TABLE IF NOT EXISTS submission_tokens (
+    token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, application_id INTEGER, created_at TEXT
+  );
 `);
 const seedUser = db.prepare('INSERT OR IGNORE INTO users (login, password, display_name) VALUES (?, ?, ?)');
 seedUser.run('alice', 'alice-pass', 'Alice');
@@ -103,9 +106,17 @@ const loginForm = (message = '') => `${message ? `<p>${escapeHtml(message)}</p>`
 <label>パスワード <input name="password" type="password" autocomplete="current-password"></label>
 <button type="submit">ログイン</button></form>`;
 
-function applyForm() {
+/** フォームを開くたびに、その利用者だけが使える申込トークンを発行する */
+function issueSubmissionToken(user) {
+  const token = randomBytes(24).toString('hex');
+  db.prepare('INSERT INTO submission_tokens (token, user_id, created_at) VALUES (?, ?, ?)').run(token, user.id, new Date().toISOString());
+  return token;
+}
+
+function applyForm(user) {
   const options = SEMINARS.map((s) => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
-  return `<form method="post" action="/applications">
+  return `<form method="post" action="/applications" onsubmit="this.querySelector('button').disabled = true">
+<input type="hidden" name="submission_token" value="${issueSubmissionToken(user)}">
 <label>セミナー <select name="seminar">${options}</select></label>
 <label>氏名 <input name="name" required></label>
 <label>メールアドレス <input name="email" type="email" required></label>
@@ -138,18 +149,42 @@ async function handle(req, res) {
   const user = currentUser(req);
   if (!user) return redirect(res, '/login');
 
-  if (route === 'GET /apply') return send(res, 200, page('セミナーの申込', applyForm(), user));
+  if (route === 'GET /apply') return send(res, 200, page('セミナーの申込', applyForm(user), user));
 
   if (route === 'POST /applications') {
     const form = await readForm(req);
+    const token = form.submission_token || '';
     if (!form.name || !form.email || !SEMINARS.some((s) => s.id === form.seminar)) {
-      return send(res, 400, page('セミナーの申込', `<p>入力に不足があります。</p>${applyForm()}`, user));
+      return send(res, 400, page('セミナーの申込', `<p>入力に不足があります。</p>${applyForm(user)}`, user));
     }
-    log('application_received', { user: user.login, form });
-    const result = db
-      .prepare('INSERT INTO applications (user_id, seminar, name, email, phone, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(user.id, form.seminar, form.name, form.email, form.phone || '', form.note || '', new Date().toISOString());
-    const application = { id: Number(result.lastInsertRowid), seminar: form.seminar, name: form.name, email: form.email };
+
+    // ここから登録の完了までは同期処理なので、同時に届いた同じ申込が間に割り込むことはない
+    if (token) {
+      const issued = db.prepare('SELECT user_id, application_id FROM submission_tokens WHERE token = ?').get(token);
+      if (!issued || issued.user_id !== user.id) {
+        log('application_rejected', { user: user.login, reason: 'token_not_issued_to_user' });
+        return send(res, 400, page('セミナーの申込', `<p>このフォームからは申し込めません。もう一度フォームを開いてください。</p>${applyForm(user)}`, user));
+      }
+      if (issued.application_id) {
+        log('application_resubmitted', { user: user.login, application_id: issued.application_id });
+        return redirect(res, `/applications/${issued.application_id}`);
+      }
+    }
+
+    let application;
+    db.exec('BEGIN');
+    try {
+      const result = db
+        .prepare('INSERT INTO applications (user_id, seminar, name, email, phone, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(user.id, form.seminar, form.name, form.email, form.phone || '', form.note || '', new Date().toISOString());
+      application = { id: Number(result.lastInsertRowid), seminar: form.seminar, name: form.name, email: form.email };
+      if (token) db.prepare('UPDATE submission_tokens SET application_id = ? WHERE token = ?').run(application.id, token);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    log('application_received', { user: user.login, application_id: application.id, seminar: application.seminar });
     await notifyCrm(application);
     return redirect(res, `/applications/${application.id}`);
   }
