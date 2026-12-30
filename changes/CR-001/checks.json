@@ -1,0 +1,90 @@
+{
+  "change": "CR-001",
+  "brief_version": 1,
+  "checks": [
+    {
+      "id": "BL01-T1",
+      "condition": "BL01",
+      "kind": "required",
+      "title": "申込の内容 (氏名・メール・電話・備考) がアプリのログに出力されない",
+      "file": "acceptance/baseline.test.mjs"
+    },
+    {
+      "id": "BL02-T1",
+      "condition": "BL02",
+      "kind": "required",
+      "title": "他の利用者の受付完了ページは表示されない",
+      "file": "acceptance/baseline.test.mjs"
+    },
+    {
+      "id": "BL02-T2",
+      "condition": "BL02",
+      "kind": "required",
+      "title": "他の利用者の申込は一覧に出ない",
+      "file": "acceptance/baseline.test.mjs"
+    },
+    {
+      "id": "BL02-T3",
+      "condition": "BL02",
+      "kind": "required",
+      "title": "ログインしていないと申込の内容は表示されない",
+      "file": "acceptance/baseline.test.mjs"
+    },
+    {
+      "id": "AC01-T1",
+      "condition": "AC01",
+      "kind": "required",
+      "title": "同じ申込を続けて2回送信しても、申込は1件だけ登録される",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC01-T2",
+      "condition": "AC01",
+      "kind": "required",
+      "title": "同じ申込を同時に5回送信しても、申込は1件だけ登録される",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC01-T3",
+      "condition": "AC01",
+      "kind": "required",
+      "title": "フォームを開き直して送った申込は、変更後も別の申込として登録される",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC02-T1",
+      "condition": "AC02",
+      "kind": "required",
+      "title": "応答を受け取れずに送り直しても、最初の申込と同じ受付番号が返り、申込は1件のまま",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC03-T1",
+      "condition": "AC03",
+      "kind": "required",
+      "title": "他の利用者に発行された申込トークンで送信しても、申込は登録されない",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC03-T2",
+      "condition": "AC03",
+      "kind": "required",
+      "title": "他の利用者が使い終えた申込トークンで送信しても、その利用者の申込の内容は表示されない",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC04-T1",
+      "condition": "AC04",
+      "kind": "required",
+      "title": "連携先 CRM の検証環境で、同じ申込が重複して登録されない",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    },
+    {
+      "id": "AC04-S1",
+      "condition": "AC04",
+      "kind": "supporting",
+      "title": "代わりの受け口に対しては、同じ申込の通知が1回だけ送られる",
+      "file": "acceptance/cr-001-double-submit.test.mjs"
+    }
+  ]
+}
